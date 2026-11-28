@@ -99,6 +99,21 @@ export default function HomePage() {
           max-width: 520px;
           margin: 0 auto 28px;
         }
+                  /* ---------- Hero caption ---------- */
+         .home-page .home-caption {
+          display: block;
+          width: fit-content;
+          max-width: 100%;
+          margin: 0 auto 24px;
+          padding: 6px 16px;
+          border: 1px solid rgba(205, 184, 138, 0.5);
+          border-radius: 999px;
+          color: #cdb88a;
+          font-size: 0.85rem;
+          letter-spacing: 0.12em;
+          text-transform: uppercase;
+          text-align: center;
+        }
 
         /* ---------- Buttons ---------- */
         .home-page .btn-gold {
@@ -238,6 +253,9 @@ export default function HomePage() {
           <div className="home-eyebrow">Fine Fragrances</div>
           <h1>Discover a scent that is truly yours</h1>
           <p>Carefully chosen perfumes for every mood, moment and memory.</p>
+          <div className="home-caption">
+            The Signature Collection: coming soon
+          </div>
           <Link to="/shop" className="btn btn-gold btn-lg">
             Shop Now
           </Link>
