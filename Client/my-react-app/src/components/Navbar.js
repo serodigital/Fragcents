@@ -76,7 +76,7 @@ const Navbar = () => {
             src={FragcentsLogo}
             alt="FragCents"
             style={{
-              height: "55px",
+              height: "46px",
               width: "auto",
               objectFit: "contain",
               display: "block",
@@ -126,6 +126,8 @@ const Navbar = () => {
               <FormControl
                 type="text"
                 size="sm"
+                id="nav-search"
+                name="search"
                 placeholder="Search fragrances"
                 aria-label="Search fragrances"
                 value={searchTerm}
