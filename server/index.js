@@ -9,6 +9,7 @@ import productRoutes from "./routes/product.js";
 import userRoutes from "./routes/user.js";
 import orderRoutes from "./routes/order.js";
 import payfastRoutes from "./routes/payfast.js";
+import reviewRoutes from "./routes/review.js";
 import "dotenv/config";
 const app = express();
 
@@ -30,6 +31,7 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(cors());
 app.use("/api", userRoutes);
+app.use("/api", reviewRoutes);
 ///app.use("/api/paystack", pays
 // tackRoutes);
 // ===============================

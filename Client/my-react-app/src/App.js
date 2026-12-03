@@ -39,7 +39,10 @@ const App = () => {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/register" element={<RegisterPage />} />
-          <Route path="/registration-success" element={<RegistrationSuccess />} />
+          <Route
+            path="/registration-success"
+            element={<RegistrationSuccess />}
+          />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           <Route path="/reset-password/:token" element={<ResetPassword />} />
@@ -51,12 +54,18 @@ const App = () => {
           <Route path="/orders" element={<OrderPage />} />
 
           {/* Legal Pages */}
-          <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+          <Route
+            path="/terms-and-conditions"
+            element={<TermsAndConditions />}
+          />
           <Route path="/refund-policy" element={<RefundPolicy />} />
 
           {/* Shopping and Product Routes */}
           <Route path="/shop" element={<ShoppingPageWrapper />} />
-          <Route path="/product-view/:id" element={<ProductViewPageWrapper />} />
+          <Route
+            path="/product-view/:id"
+            element={<ProductViewPageWrapper />}
+          />
 
           {/* Admin Routes */}
           <Route
