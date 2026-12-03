@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import axios from "axios";
 import { Container, Row, Col, Button, Spinner, Image } from "react-bootstrap";
+import ProductReviews from "../components/ProductReviews";
 
 // Small grey placeholder (no external site needed)
 const PLACEHOLDER =
@@ -182,6 +183,13 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
               </p>
             )}
           </div>
+        </Col>
+      </Row>
+
+      {/* Reviews */}
+      <Row className="mt-4">
+        <Col>
+          <ProductReviews productId={product._id} />
         </Col>
       </Row>
 
