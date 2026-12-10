@@ -44,7 +44,7 @@ const transporter = nodemailer.createTransport({
     pass: "hjsevrzeqooysjrh", // your Gmail App Password
   },
 });
-
+app.locals.transporter = transporter;
 // ===============================
 // 📌 Test Email Route
 // ===============================
