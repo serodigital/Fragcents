@@ -1,6 +1,5 @@
 import express from "express";
-// Copy this import line from server/routes/auth.js: it is the one that
-// brings in the "user must be logged in" middleware.
+
 import { requireSignIn } from "../middlewares/auth.js";
 import {
   getProductReviews,
