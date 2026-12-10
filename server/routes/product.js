@@ -6,12 +6,14 @@ import {
   createProduct,
   getAllProducts,
   updateProduct,
+  updateVariants,
   deleteProduct,
   read,
   create,
   listProducts,
   productCount,
   readById,
+  getVariantImage,
 } from "../controllers/product.js";
 
 const router = express.Router();
@@ -25,13 +27,23 @@ router.get("/product/:slug", requireSignIn, isAdmin, read);
 // Other routes
 router.get("/products", getAllProducts);
 router.put("/product/:productId", requireSignIn, isAdmin, updateProduct);
+router.put(
+  "/product/:productId/variants",
+  requireSignIn,
+  isAdmin,
+  formidable(),
+  updateVariants,
+);
 router.delete("/product/:productId", requireSignIn, isAdmin, deleteProduct);
 router.get("/list-products/:page", listProducts);
 router.get("/countProduct", productCount);
 router.post("/products", requireSignIn, isAdmin, formidable(), create);
 router.post("/product", requireSignIn, isAdmin, formidable(), create);
 
-// Fixed route to serve image
+// Photo of one size option
+router.get("/product/image/:productId/variant/:variantId", getVariantImage);
+
+// Main product photo
 router.get("/product/image/:productId", async (req, res) => {
   try {
     const product = await Product.findById(req.params.productId).select(

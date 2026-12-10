@@ -1,6 +1,18 @@
 import mongoose from "mongoose";
 const { ObjectId } = mongoose.Schema;
 
+// One size option (for example 100ml) with its own price, stock and photo
+const variantSchema = new mongoose.Schema({
+  label: { type: String, required: true, trim: true, maxLength: 20 },
+  price: { type: Number, required: true, min: 2 },
+  quantity: { type: Number, default: 0, min: 0 },
+  hasImage: { type: Boolean, default: false },
+  image: {
+    data: Buffer,
+    contentType: String,
+  },
+});
+
 const productSchema = new mongoose.Schema(
   {
     name: {
@@ -45,6 +57,10 @@ const productSchema = new mongoose.Schema(
     photo: {
       data: Buffer,
       contentType: String,
+    },
+    variants: {
+      type: [variantSchema],
+      default: [],
     },
     shipping: {
       required: false,
