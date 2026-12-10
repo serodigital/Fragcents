@@ -53,6 +53,7 @@ const Checkout = () => {
 
   // Product image
   const getImageUrl = (item) => {
+    if (item.variantId && item.image) return item.image;
     if (item._id) {
       return `${API_URL}/api/product/image/${item._id}`;
     }

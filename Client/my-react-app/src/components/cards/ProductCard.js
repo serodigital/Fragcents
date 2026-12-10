@@ -43,6 +43,9 @@ export default function ProductCard({ p }) {
 
   const imageUrl = `${API_URL}/api/product/image/${p._id}`;
   const soldOut = Number(p.quantity) === 0;
+  const sizes = p.variants || [];
+  const hasSizes = sizes.length > 0;
+  const pricesDiffer = new Set(sizes.map((v) => v.price)).size > 1;
 
   // Save / unsave (the heart)
   const handleToggleSave = () => {
@@ -159,7 +162,7 @@ export default function ProductCard({ p }) {
         }
         .fc-card .fc-body { padding: 12px 14px 14px; }
         .fc-card .fc-name {
-          font-family: "Inter, serif;
+          font-family: "Inter", serif;
           font-size: 1rem;
           color: #1c1612;
           display: block;
@@ -224,16 +227,33 @@ export default function ProductCard({ p }) {
         <Link to={`/product-view/${p._id}`} className="fc-name" title={p.name}>
           {p.name}
         </Link>
-        <div className="fc-price">{formatCurrency(p.price)}</div>
+        <div className="fc-price">
+          {hasSizes && pricesDiffer ? "From " : ""}
+          {formatCurrency(p.price)}
+        </div>
 
-        <button
-          type="button"
-          className="fc-add"
-          onClick={handleAddToCart}
-          disabled={soldOut}
-        >
-          {soldOut ? "Sold out" : "Add to Cart"}
-        </button>
+        {hasSizes && !soldOut ? (
+          <Link
+            to={`/product-view/${p._id}`}
+            className="fc-add"
+            style={{
+              display: "block",
+              textAlign: "center",
+              textDecoration: "none",
+            }}
+          >
+            Choose size
+          </Link>
+        ) : (
+          <button
+            type="button"
+            className="fc-add"
+            onClick={handleAddToCart}
+            disabled={soldOut}
+          >
+            {soldOut ? "Sold out" : "Add to Cart"}
+          </button>
+        )}
       </div>
     </div>
   );

@@ -2,6 +2,26 @@ import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
 import { useAuth } from "../Context/Auth";
+import VariantsEditor, {
+  rowsFromProduct,
+  validateRows,
+  appendVariants,
+} from "../components/VariantsEditor";
+
+const Thumb = ({ id, name }) => {
+  const [failed, setFailed] = useState(false);
+  return failed ? (
+    <span className="text-muted">No image</span>
+  ) : (
+    <img
+      src={`/api/product/image/${id}`}
+      alt={name}
+      style={{ height: "50px" }}
+      className="img-thumbnail"
+      onError={() => setFailed(true)}
+    />
+  );
+};
 
 const AdminProducts = () => {
   const { auth } = useAuth();
@@ -9,6 +29,12 @@ const AdminProducts = () => {
   const [categories, setCategories] = useState([]);
   const [selectedImage, setSelectedImage] = useState(null);
   const [editingProduct, setEditingProduct] = useState(null);
+
+  // Sizes
+  const [createRows, setCreateRows] = useState([]);
+  const [sizesFor, setSizesFor] = useState(null);
+  const [sizeRows, setSizeRows] = useState([]);
+  const [savingSizes, setSavingSizes] = useState(false);
 
   // Form states
   const [formData, setFormData] = useState({
@@ -32,7 +58,13 @@ const AdminProducts = () => {
     photo: null,
   });
 
-  // Use useCallback to memoize the fetch functions
+  const authHeader = () =>
+    auth?.token
+      ? auth.token.startsWith("Bearer ")
+        ? auth.token
+        : `Bearer ${auth.token}`
+      : "";
+
   const fetchProducts = useCallback(async () => {
     try {
       const { data } = await axios.get("/api/products");
@@ -52,7 +84,6 @@ const AdminProducts = () => {
       const { data } = await axios.get("/api/categories");
       if (data.categories) {
         setCategories(data.categories);
-        // Set default category if available
         if (data.categories.length > 0) {
           setFormData((prev) => ({
             ...prev,
@@ -69,7 +100,7 @@ const AdminProducts = () => {
   useEffect(() => {
     fetchProducts();
     fetchCategories();
-  }, [fetchProducts, fetchCategories]); // Add fetchCategories to the dependency array
+  }, [fetchProducts, fetchCategories]);
 
   // Handle form input changes
   const handleChange = (e) => {
@@ -105,12 +136,13 @@ const AdminProducts = () => {
       return;
     }
 
+    const problem = validateRows(createRows);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
     try {
-      const token = auth?.token
-        ? auth.token.startsWith("Bearer ")
-          ? auth.token
-          : `Bearer ${auth.token}`
-        : "";
       const productFormData = new FormData();
 
       Object.keys(formData).forEach((key) => {
@@ -127,9 +159,13 @@ const AdminProducts = () => {
         }
       });
 
+      if (createRows.length > 0) {
+        appendVariants(productFormData, createRows);
+      }
+
       const { data } = await axios.post("/api/product", productFormData, {
         headers: {
-          Authorization: token,
+          Authorization: authHeader(),
           "Content-Type": "multipart/form-data",
         },
       });
@@ -138,7 +174,6 @@ const AdminProducts = () => {
         toast.error(data.error);
       } else {
         toast.success("Product created successfully");
-        // Reset form
         setFormData({
           name: "",
           description: "",
@@ -149,10 +184,11 @@ const AdminProducts = () => {
           photo: null,
         });
         setSelectedImage(null);
+        setCreateRows([]);
         fetchProducts();
       }
     } catch (error) {
-      toast.error("Error creating product.");
+      toast.error(error.response?.data?.error || "Error creating product.");
       console.error(error);
     }
   };
@@ -212,25 +248,73 @@ const AdminProducts = () => {
       name: product.name,
       description: product.description,
       price: product.price,
-      category: product.category,
+      category: product.category?._id || product.category,
       quantity: product.quantity || "",
       shipping: product.shipping || false,
-      photo: null, // Will be updated if user uploads new photo
+      photo: null,
     });
   };
 
-  // Cancel editing
   const cancelEditing = () => {
     setEditingProduct(null);
   };
 
-  // Format price as currency
+  // Sizes of an existing product
+  const toggleSizes = (product) => {
+    if (sizesFor === product._id) {
+      setSizesFor(null);
+      return;
+    }
+    setSizesFor(product._id);
+    setSizeRows(rowsFromProduct(product));
+  };
+
+  const saveSizes = async (product) => {
+    const problem = validateRows(sizeRows);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
+    setSavingSizes(true);
+    try {
+      const fd = new FormData();
+      appendVariants(fd, sizeRows);
+
+      const { data } = await axios.put(
+        `/api/product/${product._id}/variants`,
+        fd,
+        {
+          headers: {
+            Authorization: authHeader(),
+            "Content-Type": "multipart/form-data",
+          },
+        },
+      );
+
+      if (data.error) {
+        toast.error(data.error);
+      } else {
+        toast.success("Sizes saved");
+        setSizesFor(null);
+        fetchProducts();
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.error || "Error saving sizes.");
+      console.error(error);
+    } finally {
+      setSavingSizes(false);
+    }
+  };
+
   const formatPrice = (price) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-ZA", {
       style: "currency",
       currency: "ZAR",
     }).format(price);
   };
+
+  const hasSizes = (product) => (product.variants || []).length > 0;
 
   return (
     <div className="container mt-5">
@@ -271,7 +355,12 @@ const AdminProducts = () => {
                 </div>
 
                 <div className="mb-3">
-                  <label className="form-label">Price*</label>
+                  <label className="form-label">
+                    Price*{" "}
+                    {createRows.length > 0 && (
+                      <span className="text-muted small">(set by sizes)</span>
+                    )}
+                  </label>
                   <input
                     type="number"
                     className="form-control"
@@ -279,7 +368,8 @@ const AdminProducts = () => {
                     value={formData.price}
                     onChange={handleChange}
                     min="2"
-                    required
+                    required={createRows.length === 0}
+                    disabled={createRows.length > 0}
                   />
                 </div>
               </div>
@@ -304,7 +394,12 @@ const AdminProducts = () => {
                 </div>
 
                 <div className="mb-3">
-                  <label className="form-label">Quantity*</label>
+                  <label className="form-label">
+                    Quantity*{" "}
+                    {createRows.length > 0 && (
+                      <span className="text-muted small">(set by sizes)</span>
+                    )}
+                  </label>
                   <input
                     type="number"
                     className="form-control"
@@ -312,7 +407,8 @@ const AdminProducts = () => {
                     value={formData.quantity}
                     onChange={handleChange}
                     min="1"
-                    required
+                    required={createRows.length === 0}
+                    disabled={createRows.length > 0}
                   />
                 </div>
 
@@ -331,7 +427,7 @@ const AdminProducts = () => {
                 </div>
 
                 <div className="mb-3">
-                  <label className="form-label">Photo</label>
+                  <label className="form-label">Main photo</label>
                   <input
                     type="file"
                     className="form-control"
@@ -351,6 +447,10 @@ const AdminProducts = () => {
                   )}
                 </div>
               </div>
+            </div>
+
+            <div className="mb-3">
+              <VariantsEditor rows={createRows} onChange={setCreateRows} />
             </div>
 
             <button type="submit" className="btn btn-primary">
@@ -373,6 +473,7 @@ const AdminProducts = () => {
                   <th>Image</th>
                   <th>Name</th>
                   <th>Price</th>
+                  <th>Sizes</th>
                   <th>Category</th>
                   <th>Quantity</th>
                   <th>Shipping</th>
@@ -382,135 +483,179 @@ const AdminProducts = () => {
               <tbody>
                 {products.length > 0 ? (
                   products.map((product) => (
-                    <tr key={product._id}>
-                      <td style={{ width: "80px" }}>
-                        {product.photo && product.photo.data ? (
-                          <img
-                            src={`data:${product.photo.contentType};base64,${Buffer.from(
-                              product.photo.data,
-                            ).toString("base64")}`}
-                            alt={product.name}
-                            style={{ height: "50px" }}
-                            className="img-thumbnail"
-                          />
-                        ) : (
-                          <span className="text-muted">No image</span>
-                        )}
-                      </td>
-                      <td>
-                        {editingProduct === product._id ? (
-                          <input
-                            type="text"
-                            className="form-control"
-                            name="name"
-                            value={editFormData.name}
-                            onChange={handleEditChange}
-                          />
-                        ) : (
-                          product.name
-                        )}
-                      </td>
-                      <td>
-                        {editingProduct === product._id ? (
-                          <input
-                            type="number"
-                            className="form-control"
-                            name="price"
-                            value={editFormData.price}
-                            onChange={handleEditChange}
-                            min="2"
-                          />
-                        ) : (
-                          formatPrice(product.price)
-                        )}
-                      </td>
-                      <td>
-                        {editingProduct === product._id ? (
-                          <select
-                            className="form-select"
-                            name="category"
-                            value={editFormData.category}
-                            onChange={handleEditChange}
-                          >
-                            {categories.map((c) => (
-                              <option key={c._id} value={c._id}>
-                                {c.name}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          product.category?.name || "Unknown Category"
-                        )}
-                      </td>
-                      <td>
-                        {editingProduct === product._id ? (
-                          <input
-                            type="number"
-                            className="form-control"
-                            name="quantity"
-                            value={editFormData.quantity}
-                            onChange={handleEditChange}
-                            min="0"
-                          />
-                        ) : (
-                          product.quantity || "N/A"
-                        )}
-                      </td>
-                      <td>
-                        {editingProduct === product._id ? (
-                          <div className="form-check">
+                    <React.Fragment key={product._id}>
+                      <tr>
+                        <td style={{ width: "80px" }}>
+                          <Thumb id={product._id} name={product.name} />
+                        </td>
+                        <td>
+                          {editingProduct === product._id ? (
                             <input
-                              type="checkbox"
-                              className="form-check-input"
-                              name="shipping"
-                              checked={editFormData.shipping}
+                              type="text"
+                              className="form-control"
+                              name="name"
+                              value={editFormData.name}
                               onChange={handleEditChange}
                             />
-                          </div>
-                        ) : product.shipping ? (
-                          "Yes"
-                        ) : (
-                          "No"
-                        )}
-                      </td>
-                      <td>
-                        {editingProduct === product._id ? (
-                          <>
-                            <button
-                              className="btn btn-success btn-sm me-2"
-                              onClick={handleUpdate}
+                          ) : (
+                            product.name
+                          )}
+                        </td>
+                        <td>
+                          {editingProduct === product._id &&
+                          !hasSizes(product) ? (
+                            <input
+                              type="number"
+                              className="form-control"
+                              name="price"
+                              value={editFormData.price}
+                              onChange={handleEditChange}
+                              min="2"
+                            />
+                          ) : hasSizes(product) ? (
+                            <>
+                              <span className="text-muted small">From </span>
+                              {formatPrice(product.price)}
+                            </>
+                          ) : (
+                            formatPrice(product.price)
+                          )}
+                        </td>
+                        <td>
+                          {hasSizes(product)
+                            ? product.variants.map((v) => v.label).join(", ")
+                            : "—"}
+                        </td>
+                        <td>
+                          {editingProduct === product._id ? (
+                            <select
+                              className="form-select"
+                              name="category"
+                              value={editFormData.category}
+                              onChange={handleEditChange}
                             >
-                              Save
-                            </button>
-                            <button
-                              className="btn btn-secondary btn-sm"
-                              onClick={cancelEditing}
-                            >
-                              Cancel
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              className="btn btn-warning btn-sm me-2"
-                              onClick={() => startEditing(product)}
-                            >
-                              Edit
-                            </button>
-                            <button
-                              className="btn btn-danger btn-sm"
-                              onClick={() => handleDelete(product._id)}
-                            >
-                              Delete
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
+                              {categories.map((c) => (
+                                <option key={c._id} value={c._id}>
+                                  {c.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            product.category?.name || "Unknown Category"
+                          )}
+                        </td>
+                        <td>
+                          {editingProduct === product._id &&
+                          !hasSizes(product) ? (
+                            <input
+                              type="number"
+                              className="form-control"
+                              name="quantity"
+                              value={editFormData.quantity}
+                              onChange={handleEditChange}
+                              min="0"
+                            />
+                          ) : (
+                            product.quantity || "N/A"
+                          )}
+                        </td>
+                        <td>
+                          {editingProduct === product._id ? (
+                            <div className="form-check">
+                              <input
+                                type="checkbox"
+                                className="form-check-input"
+                                name="shipping"
+                                checked={editFormData.shipping}
+                                onChange={handleEditChange}
+                              />
+                            </div>
+                          ) : product.shipping ? (
+                            "Yes"
+                          ) : (
+                            "No"
+                          )}
+                        </td>
+                        <td>
+                          {editingProduct === product._id ? (
+                            <>
+                              <button
+                                className="btn btn-success btn-sm me-2"
+                                onClick={handleUpdate}
+                              >
+                                Save
+                              </button>
+                              <button
+                                className="btn btn-secondary btn-sm"
+                                onClick={cancelEditing}
+                              >
+                                Cancel
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              <button
+                                className="btn btn-warning btn-sm me-2"
+                                onClick={() => startEditing(product)}
+                              >
+                                Edit
+                              </button>
+                              <button
+                                className="btn btn-outline-primary btn-sm me-2"
+                                onClick={() => toggleSizes(product)}
+                              >
+                                Sizes
+                              </button>
+                              <button
+                                className="btn btn-danger btn-sm"
+                                onClick={() => handleDelete(product._id)}
+                              >
+                                Delete
+                              </button>
+                            </>
+                          )}
+                        </td>
+                      </tr>
+
+                      {sizesFor === product._id && (
+                        <tr>
+                          <td colSpan="8" className="bg-light">
+                            <VariantsEditor
+                              rows={sizeRows}
+                              onChange={setSizeRows}
+                              productId={product._id}
+                              version={product.updatedAt}
+                            />
+                            <div className="mt-2 d-flex gap-2">
+                              <button
+                                type="button"
+                                className="btn btn-warning btn-sm"
+                                onClick={() => saveSizes(product)}
+                                disabled={savingSizes}
+                              >
+                                {savingSizes ? "Saving..." : "Save sizes"}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-outline-secondary btn-sm"
+                                onClick={() => setSizesFor(null)}
+                                disabled={savingSizes}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                            <div className="form-text">
+                              The product price becomes the lowest size price,
+                              and the quantity is the total stock of all sizes.
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="7" className="text-center">
+                    <td colSpan="8" className="text-center">
                       No products found
                     </td>
                   </tr>

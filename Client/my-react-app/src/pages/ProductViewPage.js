@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import axios from "axios";
+import toast from "react-hot-toast";
 import { Container, Row, Col, Button, Spinner, Image } from "react-bootstrap";
 import ProductReviews from "../components/ProductReviews";
 
@@ -43,6 +44,7 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
   const { id } = useParams();
   const navigate = useNavigate();
   const [product, setProduct] = useState(null);
+  const [selectedId, setSelectedId] = useState(null);
   const [newArrivals, setNewArrivals] = useState([]);
   const [bestSellers, setBestSellers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -63,6 +65,12 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
         const prod = response.data.product || response.data;
         if (!prod) throw new Error("Product not found in response");
         setProduct(prod);
+
+        // Pre-select the first size that is in stock
+        const sizes = prod.variants || [];
+        const firstAvailable =
+          sizes.find((v) => Number(v.quantity) > 0) || sizes[0];
+        setSelectedId(firstAvailable ? firstAvailable._id : null);
 
         // Fetch all products for sorting
         const allProductsRes = await axios.get(`/api/products`);
@@ -124,8 +132,46 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
     );
   }
 
-  const outOfStock =
-    product.quantity !== undefined && Number(product.quantity) <= 0;
+  // ---- Sizes ----
+  const variants = product.variants || [];
+  const selected = variants.find((v) => v._id === selectedId) || null;
+  const imageVersion = product.updatedAt
+    ? new Date(product.updatedAt).getTime()
+    : "";
+
+  const imageSrc =
+    selected && selected.hasImage
+      ? `/api/product/image/${product._id}/variant/${selected._id}?t=${imageVersion}`
+      : `/api/product/image/${product._id}`;
+
+  const displayPrice = selected ? selected.price : product.price;
+
+  const outOfStock = selected
+    ? Number(selected.quantity) <= 0
+    : variants.length > 0
+      ? variants.every((v) => Number(v.quantity) <= 0)
+      : product.quantity !== undefined && Number(product.quantity) <= 0;
+
+  const handleAddToCart = () => {
+    if (variants.length > 0) {
+      if (!selected) {
+        toast.error("Please choose a size");
+        return;
+      }
+      addToCart({
+        _id: product._id,
+        name: `${product.name} (${selected.label})`,
+        price: selected.price,
+        image: imageSrc,
+        stock: selected.quantity,
+        category: product.category,
+        variantId: selected._id,
+        variantLabel: selected.label,
+      });
+      return;
+    }
+    addToCart(product);
+  };
 
   return (
     <Container className="py-4 mb-4">
@@ -138,9 +184,12 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
         <Col md={6}>
           <div className="sd-product-image">
             <Image
-              src={`/api/product/image/${product._id}`}
+              key={imageSrc}
+              src={imageSrc}
               onError={handleImgError}
-              alt={product.name}
+              alt={
+                selected ? `${product.name} ${selected.label}` : product.name
+              }
               fluid
             />
           </div>
@@ -152,9 +201,46 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
               <div className="sd-product-eyebrow">{product.category.name}</div>
             )}
             <h1 className="sd-product-title">{product.name}</h1>
-            <div className="sd-product-price">{formatPrice(product.price)}</div>
+            <div className="sd-product-price">{formatPrice(displayPrice)}</div>
 
             <p className="sd-product-desc">{product.description}</p>
+
+            {variants.length > 0 && (
+              <div className="sd-size-block">
+                <div className="sd-size-label">Size</div>
+                <div
+                  className="sd-size-pills"
+                  role="radiogroup"
+                  aria-label="Choose a size"
+                >
+                  {variants.map((v) => {
+                    const soldOut = Number(v.quantity) <= 0;
+                    const active = v._id === selectedId;
+                    return (
+                      <button
+                        key={v._id}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        className={`sd-size-pill${active ? " active" : ""}`}
+                        disabled={soldOut}
+                        onClick={() => setSelectedId(v._id)}
+                        title={soldOut ? "Sold out" : v.label}
+                      >
+                        {v.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                {selected &&
+                  Number(selected.quantity) > 0 &&
+                  Number(selected.quantity) <= 5 && (
+                    <p className="sd-size-stock">
+                      Only {selected.quantity} left in {selected.label}
+                    </p>
+                  )}
+              </div>
+            )}
 
             {product.AvailableInBulk && (
               <p className="small text-muted mb-3">Available in bulk</p>
@@ -170,7 +256,7 @@ const ProductViewPage = ({ user, auth, cart, addToCart }) => {
               variant="warning"
               size="lg"
               className="w-100 mt-2"
-              onClick={() => addToCart(product)}
+              onClick={handleAddToCart}
               disabled={!auth?.token || outOfStock}
             >
               Add to Cart

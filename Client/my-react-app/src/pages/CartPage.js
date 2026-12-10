@@ -102,6 +102,7 @@ const CartPage = () => {
   );
 
   const getImageUrl = (item) => {
+    if (item.variantId && item.image) return item.image;
     if (item._id) {
       return `/api/product/image/${item._id}`;
     }

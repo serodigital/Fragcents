@@ -20,9 +20,12 @@ const cartReducer = (state, action) => {
 
       // Find existing product using PRODUCT ID
       // NOT cartItemId
-      const existingItem = state.find(
-        (item) => String(item._id || item.id) === String(productId),
-      );
+      const variantId = product.variantId ? String(product.variantId) : "";
+      const sameLine = (item) =>
+        String(item._id || item.id) === String(productId) &&
+        String(item.variantId || "") === variantId;
+
+      const existingItem = state.find(sameLine);
 
       // ==========================================
       // PRODUCT ALREADY EXISTS
@@ -56,9 +59,7 @@ const cartReducer = (state, action) => {
 
         // Increment ONLY the matching product
         return state.map((item) => {
-          const itemId = item._id || item.id;
-
-          if (String(itemId) === String(productId)) {
+          if (sameLine(item)) {
             return {
               ...item,
               quantity: currentQuantity + 1,
