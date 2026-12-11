@@ -2,20 +2,30 @@ import React, { useState, useEffect, useCallback } from "react";
 import axios from "axios";
 import toast, { Toaster } from "react-hot-toast";
 import { useAuth } from "../Context/Auth";
+import VariantsEditor, {
+  validateRows,
+  appendVariants,
+} from "../components/VariantsEditor";
+
+const emptyForm = (category = "") => ({
+  name: "",
+  description: "",
+  price: "",
+  category,
+  quantity: "",
+  shipping: false,
+  photo: null,
+});
 
 const CreateProduct = () => {
   const { auth } = useAuth();
   const [categories, setCategories] = useState([]);
   const [selectedImage, setSelectedImage] = useState(null);
-  const [formData, setFormData] = useState({
-    name: "",
-    description: "",
-    price: "",
-    category: "",
-    quantity: "",
-    shipping: false,
-    photo: null,
-  });
+  const [sizeRows, setSizeRows] = useState([]);
+  const [saving, setSaving] = useState(false);
+  const [formData, setFormData] = useState(emptyForm());
+
+  const hasSizes = sizeRows.length > 0;
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -43,8 +53,9 @@ const CreateProduct = () => {
     if (type === "checkbox") {
       setFormData({ ...formData, [name]: checked });
     } else if (type === "file") {
-      setFormData({ ...formData, photo: e.target.files[0] });
-      setSelectedImage(URL.createObjectURL(e.target.files[0]));
+      const file = e.target.files[0];
+      setFormData({ ...formData, photo: file });
+      setSelectedImage(file ? URL.createObjectURL(file) : null);
     } else {
       setFormData({ ...formData, [name]: value });
     }
@@ -52,11 +63,20 @@ const CreateProduct = () => {
 
   const handleCreate = async (e) => {
     e.preventDefault();
+    if (saving) return;
+
     if (!formData.category) {
       toast.error("Please select a category before creating a product.");
       return;
     }
 
+    const problem = validateRows(sizeRows);
+    if (problem) {
+      toast.error(problem);
+      return;
+    }
+
+    setSaving(true);
     try {
       const token = auth?.token
         ? auth.token.startsWith("Bearer ")
@@ -79,6 +99,10 @@ const CreateProduct = () => {
         }
       });
 
+      if (hasSizes) {
+        appendVariants(productFormData, sizeRows);
+      }
+
       const { data } = await axios.post("/api/product", productFormData, {
         headers: {
           Authorization: token,
@@ -90,19 +114,14 @@ const CreateProduct = () => {
         toast.error(data.error);
       } else {
         toast.success("Product created successfully");
-        setFormData({
-          name: "",
-          description: "",
-          price: "",
-          category: categories.length > 0 ? categories[0]._id : "",
-          quantity: "",
-          shipping: false,
-          photo: null,
-        });
+        setFormData(emptyForm(categories.length > 0 ? categories[0]._id : ""));
         setSelectedImage(null);
+        setSizeRows([]);
       }
     } catch (error) {
-      toast.error("Error creating product.");
+      toast.error(error.response?.data?.error || "Error creating product.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -113,7 +132,11 @@ const CreateProduct = () => {
       <div className="card-body">
         <form onSubmit={handleCreate}>
           <div className="mb-3">
+            <label htmlFor="photo" className="form-label small text-muted">
+              Main photo (shown on the shop cards)
+            </label>
             <input
+              id="photo"
               type="file"
               className="form-control"
               name="photo"
@@ -136,6 +159,7 @@ const CreateProduct = () => {
               className="form-control"
               name="name"
               placeholder="Write a name"
+              aria-label="Product name"
               value={formData.name}
               onChange={handleChange}
               required
@@ -147,6 +171,7 @@ const CreateProduct = () => {
               className="form-control"
               name="description"
               placeholder="Write a description"
+              aria-label="Description"
               value={formData.description}
               onChange={handleChange}
               rows="3"
@@ -159,11 +184,15 @@ const CreateProduct = () => {
               type="number"
               className="form-control"
               name="price"
-              placeholder="Enter Price"
+              placeholder={
+                hasSizes ? "Price comes from the sizes below" : "Enter Price"
+              }
+              aria-label="Price"
               value={formData.price}
               onChange={handleChange}
               min="2"
-              required
+              required={!hasSizes}
+              disabled={hasSizes}
             />
           </div>
 
@@ -171,6 +200,7 @@ const CreateProduct = () => {
             <select
               className="form-select"
               name="category"
+              aria-label="Category"
               value={formData.category}
               onChange={handleChange}
               required
@@ -203,16 +233,25 @@ const CreateProduct = () => {
               type="number"
               className="form-control"
               name="quantity"
-              placeholder="Enter Quantity"
+              placeholder={
+                hasSizes ? "Stock comes from the sizes below" : "Enter Quantity"
+              }
+              aria-label="Quantity"
               value={formData.quantity}
               onChange={handleChange}
               min="1"
-              required
+              required={!hasSizes}
+              disabled={hasSizes}
             />
           </div>
 
-          <button type="submit" className="btn btn-primary">
-            Submit
+          {/* Sizes: 100ml, 50ml, 30ml ... each with its own price, stock and photo */}
+          <div className="mb-3">
+            <VariantsEditor rows={sizeRows} onChange={setSizeRows} />
+          </div>
+
+          <button type="submit" className="btn btn-primary" disabled={saving}>
+            {saving ? "Saving..." : "Submit"}
           </button>
         </form>
       </div>
