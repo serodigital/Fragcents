@@ -43,18 +43,33 @@ router.post("/product", requireSignIn, isAdmin, formidable(), create);
 // Photo of one size option
 router.get("/product/image/:productId/variant/:variantId", getVariantImage);
 
-// Main product photo
+// Main product photo (falls back to the first size photo)
 router.get("/product/image/:productId", async (req, res) => {
   try {
     const product = await Product.findById(req.params.productId).select(
       "photo",
     );
+
     if (product && product.photo && product.photo.data) {
       res.set("Content-Type", product.photo.contentType);
       return res.send(product.photo.data);
-    } else {
-      return res.status(404).send("No image found");
     }
+
+    const withSizes = await Product.findOne({
+      _id: req.params.productId,
+      "variants.hasImage": true,
+    }).select("variants");
+
+    const sizeWithImage = withSizes?.variants?.find(
+      (v) => v.image && v.image.data,
+    );
+
+    if (sizeWithImage) {
+      res.set("Content-Type", sizeWithImage.image.contentType);
+      return res.send(sizeWithImage.image.data);
+    }
+
+    return res.status(404).send("No image found");
   } catch (err) {
     console.error("Error fetching image:", err);
     return res.status(500).send("Error fetching image");
